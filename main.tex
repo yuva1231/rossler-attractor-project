@@ -1,0 +1,493 @@
+\documentclass{article}
+\usepackage{graphicx} % Required for inserting images
+\usepackage{amsmath} % Required to remove numbers from equations and include matrices
+
+\usepackage{listings} % Required for code
+
+ \usepackage{upquote}% Upright quotes for verbatim code
+ \usepackage{fancyvrb} % verbatim replacement that allows latex
+ \usepackage{inputenc} % Greek symbols
+
+ \usepackage{caption}
+\usepackage{subcaption} % Allow use of seperate subfigure captions
+
+\lstdefinestyle{myStyle}{
+breaklines=true
+}
+\lstset{style=myStyle}
+
+\title{MAT455 Numerical Analysis Project 2 - The R$\ddot{o}$ssler Attractor}
+\author{Ariana Beeby and Yuva Gottimukala}
+\date{April 28, 2024}
+
+\begin{document}
+
+\maketitle
+
+\begin{abstract}
+    In this work, we used various explicit and adaptive methods for solving differential equations to model the R$\ddot{o}$ssler attractor, a chaotic continuous-time dynamical system. The R$\ddot{o}$ssler attractor is a simplified version of the Lorenz strange attractor, first developed as a way to further understand properties of the Lorenz strange attractor. We compared the methods' results, and then chose the Dormand-Prince 45 (DP45) Method to model the system with varying initial conditions to study its periodic behaviors and fixed points. 
+    
+\end{abstract}
+
+\section*{Distribution of Work}
+The distribution of the work was done evenly, with both of us working on the each element together a majority of the time. Ariana was crucial to our understanding of the topic with sourcing research material for us to be well versed with this strange attractor. Yuva got the initial plotting driver up and validated that we could model the R$\ddot{o}$ssler attractor and Ariana added the plots of $x,y,z$ with respect to time and step counts to analyze efficiency of each solver. As per the paper, Ariana worked on sections 2, 3.1, 5.1, 4 and Yuva worked on 3.2, 3.3, 5.2 and 6. Everything else not mentioned was collaborated between us and split fairly evenly. 
+
+\section{Introduction}
+
+The R$\ddot{o}$ssler attractor was originally developed by O.E. R$\ddot{o}$ssler to be a prototype equation for the Lorenz attractor in order to confirm conjectured behaviors \cite{ROSSLER1976397}. It is a continuous, chaotic system that is a strange attractor. The attractor is governed by the following system of differential equations:
+
+\begin{equation} \label{eq:rossler1}
+        \frac{\partial x}{\partial t} = -y - z 
+    \end{equation}
+\begin{equation} \label{eq:rossler2}
+        \frac{\partial y}{\partial t} = x + ay 
+\end{equation}
+\begin{equation} \label{eq:rossler3}
+        \frac{\partial z}{\partial t} = b + z(x - c) 
+\end{equation}
+
+where $a$, $b$, and $c$ are constants. This model has only one nonlinear function, Equation \ref{eq:rossler3}, as opposed to the Lorenz attractor which has two nonlinear functions. Though the attractor was originally developed to help understand the Lorenz attractor, the fact that it is a simple model of a continuous chaotic system means that it has also been utilized for other applications such as observing plasmonic nanoparticles responses to chaotic electronic signals \cite{s19214728}.
+The folding geometry is a distinctive feature of the Rössler attractor, where trajectories stretch and fold next to each other, exhibiting a behavior where they appear to move apart while remaining confined within a specific region of phase space. This phenomenon, unique to chaotic Rössler attractors, results in trajectories that never touch or escape to infinity. As a consequence, the intricate folding and twisting of trajectories produce self-similar patterns repeating at different scales, contributing to the observed fractal structure in phase space. It is worth mentioning that the the folding geometry arises from the complex interplay of the system's non-linear dynamic. When x becomes large enough, the subsystem containing z in the equation \ref{eq:rossler3}, comes into play and the trajectory leaps upwards. Once z becomes large, the z term in equation \ref{eq:rossler1} comes into play, and x becomes large and negative, bringing the trajectory back towards smaller x. Eventually x decreases below c, the z variable becomes self-restoring, and the trajectory lands near the (x, y) plane again. This can be observed in figure \ref{fig:bif_c_5} later on in this paper. 
+With that being said, a bifurcation diagram can be generated for the attractor with two constants set and then varying the third, allowing observations of chaos and period doubling as seen in Figure \ref{fig:bifurcation}. The attractor also has two fixed points that can be calculated based on the three constant values $a$, $b$, and $c$ using the Equations \ref{eq:fixed_1} and \ref{eq:fixed_2} \cite{s19214728}\cite{enwiki:1213162326}:
+
+
+\begin{equation}\label{eq:fixed_1}
+    (\dfrac{c + \sqrt{c^2 - 4ab}}{2},\dfrac{-c - \sqrt{c^2 - 4ab}}{2a},\dfrac{c + \sqrt{c^2 - 4ab}}{2a})
+\end{equation}
+
+\begin{equation}\label{eq:fixed_2}
+    (\dfrac{c - \sqrt{c^2 - 4ab}}{2},\dfrac{-c + \sqrt{c^2 - 4ab}}{2a},\dfrac{c - \sqrt{c^2 - 4ab}}{2a})
+\end{equation}
+
+\begin{figure}
+    \centering
+    \includegraphics[width=\textwidth]{figures/bifurcation_c.png}
+    \caption{A bifurcation diagram for a R$\ddot{o}$ssler attractor with $a = b = 0.2$, showing the parameter range $2.5 \leq c \leq 10.0$ \cite{Peitgen1992}. Here, the vertical axis represents the absolute value of the minimum x-values for the trajectories of the attractor.}
+    \label{fig:bifurcation}
+\end{figure}
+
+\section{Problem Explanation}
+
+Our first task in this project is to use the R$\ddot{o}$ssler differential equations with a set $a$, $b$, and $c$ as well as initial condition to run a series of numerical methods and compare the results in order to chose the ideal method for modeling other R$\ddot{o}$ssler attractor formations. Then, once a numerical method has been decided, we use that method to observe variations that occur with different initial conditions and input coefficients. Specifically, we try to recreate observations found from the bifurcation diagram Figure \ref{fig:bifurcation} as well as testing calculated fixed points as found in Equations \ref{eq:fixed_1} and \ref{eq:fixed_2}.
+
+\section{Methods}
+    To compare the results from the various methods, we created the driver code Listing \ref{driver} that calls a function Listing \ref{plot} with the preferred method to solve as a string, initial time, terminal time and a user specified step size for if the method requires that. This then plots the results as contours on the xy, xz and yz planes with additional subplots of x, y, t and time plus the plot in 3d space. This code can be easily modified to calculate fixed points and use those as the initial condition/s for validation later in this paper.
+    
+\subsection{The R$\ddot{o}$ssler Attractor}
+    The R$\ddot{o}$ssler attractor function is implemented as seen in Listing \ref{ross-code} using the system of equations laid out in Equations \ref{eq:rossler1}, \ref{eq:rossler2}, and \ref{eq:rossler3}. This function has a set $a$, $b$, and $c$ constant value , which for the first task of comparing explicit methods are set to $a = 0.2$, $b = 2$ and $c = 4$. For observations of behaviors based on the bifurcation diagram seen in Figure \ref{fig:bifurcation}, these constants are set to $a = b = 0.2$ and $c$ is varied.
+\subsection{Explicit Methods}
+
+We will be testing three explicit numerical methods to model the attractor: Euler's Method, an improved Euler's Method also known as Heun's Method, and the Runge-Kutta Method of Order 4. 
+
+For Euler's and Improved Euler's(Heun's method), we are solving the ordinary differential equations by integrating over the interval $[t_i,t_{i+1}]$ to get the following:
+\begin{center}
+$\int_{t_i}^{t_{i+1}}x'(t)\,dt=\int_{t_i}^{t_{i+1}}f(t,x(t))\,dt$
+\end{center}
+Which the fundamental theorem of calculus tells us is equivalent to:
+\begin{center}
+$x(t_{i+1})-x(t_i)=\int_{t_i}^{t_{i+1}}f(t,x(t))\,dt$
+\end{center}
+We can approximate the integral on the right using a left-endpoint approximation which we defined as having our "Euler step" shown in Equation \ref{eq:eul_step}, where $\quad i=0,\dots,n$ steps:
+\begin{equation} \label{eq:eul_step}
+x_{i+1}=x_i+hf(t_i,x_i),
+\end{equation}
+
+With this, we are making a truncation error of $\mathcal{O}(h^2)$ in each step. However, that also leads to the eventual accumulation error where with n steps, each step will have an error of $\mathcal{O}(h^2)$, and total error worst case will be that of $\approx n\times h^2=(1/h)\times h^2=h$ size.
+
+Similar to above, using the trapezoidal method to approximate the integral, we get that our "improved Euler step" is defined by Equation \ref{eq:improved_eul_step}:
+\begin{equation} \label{eq:improved_eul_step}
+   {{x_{i+1}}}=x_i+\frac{h}{2}\big[f(t_i,x_i)+f(t_{i+1},{{x_i+hf(t_i,x_i)}})\big]
+\end{equation}
+
+where like Equation \ref{eq:eul_step} $\quad i=0,\dots,n$ steps.
+
+Because we are now using a better approximation(trapezoidal instead of left endpoint), we have a truncation error of $\mathcal{O}(h^2)$ and similarly above, we get that same accumulation error which leaves us with an error of $\mathcal{O}(h^2)$.
+
+Last of the non-adaptive methods we have is the Runge-Kutta Method of Order 4 (RK4) which can be understood through integration using Simpson's rule. From above, we have the same initial equation:
+\begin{center}
+$x(t_{i+1})-x(t_i)=\int_{t_i}^{t_{i+1}}f(t,x(t))\,dt$
+\end{center}
+where if we approximate the right side integral with Simpson's rule, we get:
+\begin{center}
+\begin{align*}
+    x(t_{i+1})-x(t_i)&\approx\frac{h}{6}\left[f(t_i,x(t_i))+4f(t_i+\frac{h}{2},x(t_i+\frac{h}{2}))+f(t_{i+1},x(t_{i+1}))\right]\\
+    &\approx\frac{h}{6}\left[k_1+2k_2+2k_3+k_4\right].
+\end{align*}
+\end{center}
+where: 
+\begin{center}
+\begin{gather} \label{eq:RK4}
+    k_1=f(t_i,x_i)\\
+    k_2=f(t_i+h/2,x_i+h/2k_1)\\
+    k_3=f(t_i+h/2,x_i+h/2k_2)\\
+    k_4=f(t_i+h,x_i+hk_3)\\
+    \boldsymbol{
+    x_{i+1}=x_i+\frac{h}{6}(k_1+2k_2+2k_3+k_4)
+    }.
+\end{gather}
+\end{center}
+With this, as the method matches the Taylor expansion of $x(t+h)$ with truncation at the $\mathcal{O}(h^5)$ error term and with the consideration of accumulated error, we end up the the final error of the method is of size $\mathcal{O}(h^4)$.
+
+The Butcher tableau's for these 3 explicit methods can be seen in Figures \ref{fig:Euler-butcher} \ref{fig:ImprovedEuler-butcher} and \ref{fig:RK4-butcher}
+
+\begin{figure}[!]
+    \centering
+    $\begin{array}{c|c}
+    0 &   \\
+    \hline
+      & 1
+    \end{array}$
+    \caption{Euler's Butcher tableau}
+    \label{fig:Euler-butcher}
+\end{figure}
+
+\begin{figure}[!]
+    \centering
+    $\begin{array}{c|cc}
+    0 &   &       \\
+    1 & 1 &       \\
+    \hline
+    & 1/2 & 1/2
+    \end{array}$
+    \caption{Improved Euler's Butcher tableau}
+    \label{fig:ImprovedEuler-butcher}
+\end{figure}
+
+\begin{figure}[!]
+    \centering
+    $\begin{array}{c|cccc}
+    0  &     &     &     &     \\
+    1/2 & 1/2 &     &     &     \\
+    1/2 &  0  & 1/2 &     &     \\
+     1  &  0  &  0  &  1  &     \\
+    \hline
+    & 1/6 & 1/3 & 1/3 & 1/6
+    \end{array}$
+    \caption{Runge-Kutta 4th Order Method Butcher tableau}
+    \label{fig:RK4-butcher}
+\end{figure}
+
+For all three of the explicit methods, we will be using a step size of 0.01, and running them for $n = 1000$. We implemented Equations \ref{eq:eul_step}, \ref{eq:improved_eul_step}, and \ref{eq:RK4} as functions for each method using Octave, seen in Listings \ref{euler}, \ref{euler-improved}, and \ref{rk4}.
+
+
+\subsection{Adaptive Methods}
+
+The adaptive numerical methods we will be testing are the Runge-Kutta-Fehlberg 45 Method and the Dormand Prince 45 Method. 
+With the adaptive models, we can compute $x_{i+1}$ with two different step sizes and compare them: $h$ and the smaller step size $h/2$ (so apply the same method twice); let's call these $x_{i+1}^{h}$ and $x_{i+1}^{h/2}$, respectively. When comparing the step sizes, if they are similar, then there was little gain in accuracy when we decreased $h$ and we should keep it or increase it, but if there is a significant difference between the two computed values, our $x_{h(i+1)}$ was likely not accurate and we need to decrease the step size.
+Both RKF45 and DP45 were implemented with the following Butcher tableau's in Figures \ref{fig:rkf45-butcher} and \ref{fig:dp45-butcher} in which  the second-to-the-last row gives the coefficients for the fifth-order accurate method, and the last row gives the coefficients for the fourth-order accurate method used to calculate $x_i+1$ then use $|x_{i+1}-\tilde{x}_{i+1}|$ as an estimator of the error in both methods.
+
+\begin{figure}[!]
+    \centering
+    $\begin{array}{c|ccccccc}
+       0  &  \\
+       1/4  &  1/4 \\
+       3/8 & 3/32 & 9/32 \\
+       12/13 & 1932/2197 & -7200/2197 & 7296/2197 \\
+       1 & 439/216 & -8 & 3680/513 & -845/4104 \\
+       1/2 & -8/27 & 2 & -3544/2565 & 1859/4104 & -11/40 \\
+       \hline 
+       & -16/135 & 0 & 6656/12825 & 28561/56430 & -9/50 & 2/55 \\
+       & 25/216 & 0 & 1408/2565 & 2197/4104 & -1/5 & 0
+    \end{array}$
+    \caption{Runge-Kutta-Fehlberg 45 Butcher tableau}
+    \label{fig:rkf45-butcher}
+\end{figure}
+
+\begin{figure}[!]
+    $\begin{array}{c|ccccccc}
+       0  &  \\
+       1/5  &  1/5 \\
+       3/10 & 3/40 & 9/40 \\
+       4/5 & 44/45 & -56/15 & 32/9 \\
+       8/9 & 19372/6561 & -25360/2187 & 64448/6561 & -212/729 \\
+       1 & 9017/3168 & -355 & 46732/5247 & 49/176 & -5103/18656 \\
+       1 & 35/384 & 0 & 500/1113 & 125/192 & -2187/6784 & 11/84 \\
+       \hline 
+        & 35/384 & 0 & 500/1113 & 125/192 & -2187/6784 & 11/84 & 0\\
+       & 5179/57600 & 0 & 7571/16695 & 393/640 & -92097/339200 & 187/2100 & 1/40
+    \end{array}$
+    \caption{Dormand Prince 45 Butcher tableau}
+    \label{fig:dp45-butcher}
+\end{figure}
+
+\section{Primary task}
+
+Though we can approximate the convergence rate of errors for the different methods using Taylor expansion, there is not an exact solution to compare calculated values to for absolute error comparison between methods for the R$\ddot{o}$ssler attractor. We can only observe and compare the number of steps and computation time to decide the desired method. After running all of the previously mentioned methods using the stated attractor constants, initial value, and step size and tolerance levels, we found the calculated number of steps and computation time for one test iteration seen in Figure \ref{fig:method_compare}.
+
+\begin{figure}[!]
+    \centering
+    \begin{verbatim}
+Euler
+The number of steps was 100000 and computation time was 4.9412 seconds
+EulerImproved
+The number of steps was 100000 and computation time was 22.5041 seconds
+rk4
+The number of steps was 100000 and computation time was 23.9311 seconds
+rkf45
+The number of steps was 24801 and computation time was 9.33179 seconds
+dp45
+The number of steps was 23938 and computation time was 11.3916 seconds
+    \end{verbatim}
+    \caption{Numerical methods comparison output}
+    \label{fig:method_compare}
+\end{figure}
+
+
+Following test iterations using the exact same commands resulted in varying computation time due to CPU execution, but the methods relative ranking in computation time remained relatively consistent, with some variation between the RKF45 and DP45 method for fastest execution. As expected, the number of steps remained constant. Because of this, we decided that the method we would utilize when observing other various attractor states would be DP45.
+
+\section{Secondary task}
+
+\subsection{Chaos and Period Doubling}
+
+Using the DP45 method as decided upon, we then tried to generate the behaviors that are predicted from the bifurcation diagram seen in Figure \ref{fig:bifurcation}. We used the same initial values for $x$, $y$, and $z$ as with previous tests as well. We first modeled the attractor with the conditions $a = b = .2$ and $c = 2.5$, which from the diagram we expected to eventually converge to a single repeating loop, or period one. 
+
+As we can see from Figure \ref{fig:bif_c_25}, the point starts at the initial value, looping around the attractor until eventually reaching the single periodic loop at around the 15th crest of x, and we know that this is in fact the same value rather than incredible close to each other as the 3-Dimensional model is sparse compared to the chaotic model of Figure \ref{fig:bif_c_5}.
+
+\begin{figure}[!]
+    \centering
+    \begin{subfigure}[b]{0.9\textwidth}
+        \includegraphics[width=\textwidth]{figures/bif_c_25_time.png}
+        \caption{X, Y, and Z as a function of time}
+    \end{subfigure}
+    \begin{subfigure}[b]{0.9\textwidth}
+        \includegraphics[width=\textwidth]{figures/bif_c_25_2d.png}
+        \caption{Projections onto the 2D planes}
+    \end{subfigure}
+    \begin{subfigure}[b]{0.9\textwidth}
+        \includegraphics[width=\textwidth]{figures/bif_c_25_3d.png}
+        \caption{3D model of R$\ddot{o}$ssler attractor}
+    \end{subfigure}
+    \caption{R$\ddot{o}$ssler Attractor model with constant values $a = b = 0.2$ and $c = 2.5$ showing an eventual single cycle}
+    \label{fig:bif_c_25}
+\end{figure}
+Next in the Bifurcation diagram, we expect a 2-cycle to be formed with $c = 3.5$ and we see exactly that happening in figure \ref{fig:bif_c_3.5}. When looking at the $xy$ projection, we see that our initial value gets attracted to this eventual 2 cycle consisting of two loops represented by two different amplitudes in the time graphs. This can also be visualized in by tracing by hand from the initial value to see that you end up on the 2 loops that cycle into each other. 
+\begin{figure}[!]
+    \centering
+    \begin{subfigure}[b]{0.9\textwidth}
+        \includegraphics[width=\textwidth]{figures/2cycleFreq.png}
+        \caption{X, Y, and Z as a function of time}
+    \end{subfigure}
+    \begin{subfigure}[b]{0.9\textwidth}
+        \includegraphics[width=\textwidth]{figures/2cycleContours.png}
+        \caption{Projections onto the 2D planes}
+    \end{subfigure}
+    \begin{subfigure}[b]{0.9\textwidth}
+        \includegraphics[width=\textwidth]{figures/2cycle.png}
+        \caption{3D model of R$\ddot{o}$ssler attractor}
+    \end{subfigure}
+    \caption{R$\ddot{o}$ssler Attractor model with constant values $a = b = 0.2$ and $c = 3.5$ showing an eventual 2-cycle}
+    \label{fig:bif_c_3.5}
+\end{figure}
+
+We then used the initial condition of $c = 4$ to test for a cycle of period 4. As seen in Figure \ref{fig:bif_c_4}, the bifurcation diagram indicates another period-doubling from the above mentioned period 2 which creates the 4-cycle shown in figure \label{fig:bif_c_4}. Similar things can be observed here with the 4 loops and 4 different amplitudes in the time graphs. 
+
+\begin{figure}[!]
+    \centering
+    \begin{subfigure}[b]{0.9\textwidth}
+        \includegraphics[width=\textwidth]{figures/bif_c_4_time.png}
+        \caption{X, Y, and Z as a function of time}
+    \end{subfigure}
+    \begin{subfigure}[b]{0.9\textwidth}
+        \includegraphics[width=\textwidth]{figures/bif_c_4_2d.png}
+        \caption{Projections onto the 2D planes}
+    \end{subfigure}
+    \begin{subfigure}[b]{0.9\textwidth}
+        \includegraphics[width=\textwidth]{figures/bif_c_4_3d.png}
+        \caption{3D model of R$\ddot{o}$ssler attractor}
+    \end{subfigure}
+    \caption{R$\ddot{o}$ssler Attractor model with constant values $a = b = 0.2$ and $c = 4$ showing an eventual 4-cycle}
+    \label{fig:bif_c_4}
+\end{figure}
+
+Finally, we ran the model with $c = 5$ in order to observe the continuous, chaotic system, given with the bifurcation diagram and as seen in Figure \ref{fig:bif_c_5}. This system, unlike those with periodic orbits, never settles into a repeating pattern and appears unpredictable. 
+
+\begin{figure}[!]
+    \centering
+    \begin{subfigure}[b]{0.9\textwidth}
+        \includegraphics[width=\textwidth]{figures/bif_c_5_time.png}
+        \caption{X, Y, and Z as a function of time}
+    \end{subfigure}
+    \begin{subfigure}[b]{0.9\textwidth}
+        \includegraphics[width=\textwidth]{figures/bif_c_5_2d.png}
+        \caption{Projections onto the 2D planes}
+    \end{subfigure}
+    \begin{subfigure}[b]{0.9\textwidth}
+        \includegraphics[width=\textwidth]{figures/bif_c_5_3d.png}
+        \caption{3D model of R$\ddot{o}$ssler attractor}
+    \end{subfigure}
+    \caption{R$\ddot{o}$ssler Attractor model with constant values $a = b = 0.2$ and $c = 5$ showing chaotic behavior}
+    \label{fig:bif_c_5}
+\end{figure}
+
+\subsection{Fixed Points}
+
+Using the calculated fixed points from  Equations \ref{eq:fixed_1} and \ref{eq:fixed_2}, we wanted to see if the behavior of the point truly stayed fixed. To do this, we wanted the point to be a relatively easy number to calculate so there would be no round-off error, which means finding predetermined $a$, $b$, and $c$ values that would work. We found that with the set values of $a = 0.2$, $b = 2$, and $c = 4.1$, we get the calculated fixed points using equations \ref{eq:fixed_1} and \ref{eq:fixed_2} of which we got $(4, -20, 20)$ and $(0.1, -0.5, 0.5)$ respectively. With the same conditions for the constants, using the same starting point of $(0, -0.5, 0.5)$ as before results in the attractor model seen in Figure \ref{fig:fixed_model}. However, when we plug in the values of of the computed fixed points and we get the plots shown in Figure \ref{fig:o} which is completely blank as we are going to be "fixed" at each of those points and nothing will be drawn towards the attractor. With this, we can see the behavior when we start at a point that is very close to a fixed point but slightly off and it gets pulled into the attractor as seen in Figure \ref{fig:origins+.1}. With this figure, we see that by changing one of the values in the initial condition by even .1 difference, we see it get pulled into the attractor instead of being fixed. Similarly, this is observed with the fixed point that's farther away. When we change even one of the points by .1, it's eventually is pulled into the attractor, seen in Figure \ref{fig:far+.1}. One thing to add is that this attraction is fairly quick when looking at initial time 0-80 going up by 20 units of time in each subplot seen in figure \ref{fig:timePlotz}. This is to just show the effect of time on the point and we see that its not instantaneous attraction but it also doesn't take that long to eventually fall into the attractor from the fixed point located relatively far away from the attractor. 
+
+
+
+\begin{figure}[!]
+    \centering
+    \includegraphics[width=\textwidth]{figures/fixed_model_3d.png}
+    \caption{R$\ddot{o}$ssler Attractor with $a = 0.2$, $b = 2$, and $c = 4.1$}
+    \label{fig:fixed_model}
+\end{figure}
+
+
+\begin{figure}[!]
+    \centering
+    \includegraphics[width=\textwidth]{figures/fp.png}
+    \caption{R$\ddot{o}$ssler Attractor with $a = 0.2$, $b = 2$, and $c = 4.1$ with initial both conditions $(4, -20, 20)$ and $(0.1, -0.5, 0.5)$ }
+    \label{fig:o}
+\end{figure}
+
+\begin{figure}[!]
+    \centering
+    \includegraphics[width=\textwidth]{figures/origins-plus.1.png}
+    \caption{R$\ddot{o}$ssler Attractor with $a = 0.2$, $b = 2$, and $c = 4.1$ with initial condition $(0.1, -0.4, 0.5)$ }
+    \label{fig:origins+.1}
+\end{figure}
+
+\begin{figure}[!]
+    \centering
+    \includegraphics[width=\textwidth]{figures/far-.1.png}
+    \caption{R$\ddot{o}$ssler Attractor with $a = 0.2$, $b = 2$, and $c = 4.1$ with initial condition $(4, -20, 19.9)$ }
+    \label{fig:far+.1}
+\end{figure}
+
+\begin{figure}[!]
+    \centering
+    \includegraphics[width=\textwidth]{figures/timefp.png}
+    \caption{R$\ddot{o}$ssler Attractor with $a = 0.2$, $b = 2$, and $c = 4.1$ with with initial condition $(4, -20, 19.9)$ over various Time intervals [t0,T] }
+    \label{fig:timePlotz}
+\end{figure}
+
+
+\section{Conclusion}
+
+In conclusion, the R$\ddot{o}$ssler attractor is pivotal in the study of chaotic systems with its intricate dynamics and unique mathematical properties. Through this paper, we have explored its fundamental characteristics, including its transitions between periodic and chaotic behavior, fixed points and potential applications in physics, biology, and engineering. The R$\ddot{o}$ssler attractor serves not only as a theoretical model for understanding nonlinear dynamics based on a model made by Edward Lorenz. We observed behaviors expected from the Bifurcation diagram with the system $a = b = .2$ and letting $c$ vary. When we change $c$ from 2.5 to maximum value 10(domain of bifurcation diagram), the range of x scale in the time series is divided into various parts. In the range of $0.6 \leq c \leq 2.8$ the dynamic is periodic and results in a one cycle. For $2.9 \leq c \leq 3.7$, the period doubling behavior of the system is observed where we go from a one cycle to a two cycle. At c values between 3.7 and 4.1 the system behaves as second period doubling behavior of the system, and finally, the chaos behavior region is starting from $c >= 4.2$ with some special cases as seen in the bifurcation diagram when $ c \approx 5.2, 8, 8.9$ we have a 3 cycle, 5 cycle and 6 cycle respectively. Regarding the fixed points, we see that we can compute and show they are fixed as well as the sensitive dependence of initial conditions that this system displays. This has been the beginning of understanding this strange attractor and as we continue to unravel its complexities and uncover new insights, the R$\ddot{o}$ssler Attractor remains a very intriguing and invaluable system for probing the depths of chaos theory and nonlinear phenomena.
+
+
+
+\bibliographystyle{plain}
+\bibliography{references}
+
+\section{Appendix}
+
+\begin{lstinputlisting}[language = Octave, caption = Driver code, label=driver]{code/Driver.m}
+\end{lstinputlisting}
+
+\begin{lstinputlisting}[language = Octave, caption = Driver code plotter function, label=plot]{code/plotWith.m}
+\end{lstinputlisting}
+
+\begin{lstinputlisting}[language = Octave, caption = R$\ddot{o}$ssler attractor equations, label=ross-code]{code/Rossler.m}
+\end{lstinputlisting}
+
+\begin{lstinputlisting}[language=Octave, caption=Euler Method, label=euler]{code/Euler.m}
+\end{lstinputlisting}
+
+\begin{lstinputlisting}[language = Octave, caption = Improved Euler Method, label=euler-improved]{code/EulerImproved.m}
+\end{lstinputlisting}
+
+\begin{lstinputlisting}[language = Octave, caption = Runge-Kutta Method of Order 4, label=rk4]{code/RK4.m}
+\end{lstinputlisting}
+
+\begin{lstinputlisting}[language = Octave, caption = Runge-Kutta-Fehlberg 45 method, label = rkf45]{code/RKF45.m}
+\end{lstinputlisting}
+
+\begin{lstinputlisting}[language = Octave, caption = Dormand-Prince 45 method, label = dp45]{code/DP45.m}
+\end{lstinputlisting}
+
+\begin{figure}
+    \centering
+    \begin{subfigure}[b]{0.49\textwidth}
+        \centering
+        \includegraphics[width=\textwidth]{figures/euler_time.png}
+        \caption{Euler Method}
+    \end{subfigure}
+    \begin{subfigure}[b]{0.49\textwidth}
+        \centering
+        \includegraphics[width=\textwidth]{figures/eulerImproved_time.png}
+        \caption{Improved Euler Method}
+    \end{subfigure}
+    \begin{subfigure}[b]{0.49\textwidth}
+        \centering
+        \includegraphics[width=\textwidth]{figures/rk4_time.png}
+        \caption{Runge-Kutta Method of Order 4}
+    \end{subfigure}
+    \begin{subfigure}[b]{0.49\textwidth}
+        \centering
+        \includegraphics[width=\textwidth]{figures/rkf45_time.png}
+        \caption{Runge-Kutta-Fehlberg 45 Method}
+    \end{subfigure}
+    \begin{subfigure}[b]{0.49\textwidth}
+        \centering
+        \includegraphics[width=\textwidth]{figures/dp45_time.png}
+        \caption{Dormand Prince 45 Method}
+    \end{subfigure}
+    \caption{X, Y, and Z as a function of time}
+    \label{fig:method_time_plots}
+\end{figure}
+
+\begin{figure}
+    \centering
+    \begin{subfigure}[b]{0.49\textwidth}
+        \centering
+        \includegraphics[width=\textwidth]{figures/euler_2d.png}
+        \caption{Euler Method}
+    \end{subfigure}
+    \begin{subfigure}[b]{0.49\textwidth}
+        \centering
+        \includegraphics[width=\textwidth]{figures/eulerImproved_2d.png}
+        \caption{Improved Euler Method}
+    \end{subfigure}
+    \begin{subfigure}[b]{0.49\textwidth}
+        \centering
+        \includegraphics[width=\textwidth]{figures/rk4_2d.png}
+        \caption{Runge-Kutta Method of Order 4}
+    \end{subfigure}
+    \begin{subfigure}[b]{0.49\textwidth}
+        \centering
+        \includegraphics[width=\textwidth]{figures/rkf45-2d.png}
+        \caption{Runge-Kutta-Fehlberg 45 Method}
+    \end{subfigure}
+    \begin{subfigure}[b]{0.49\textwidth}
+        \centering
+        \includegraphics[width=\textwidth]{figures/dp45_2d.png}
+        \caption{Dormand Prince 45 Method}
+    \end{subfigure}
+    \caption{Projections onto the 2D planes}
+    \label{fig:method_2d_plots}
+\end{figure}
+
+\begin{figure}
+    \centering
+    \begin{subfigure}[b]{0.49\textwidth}
+        \centering
+        \includegraphics[width=\textwidth]{figures/euler_3d.png}
+        \caption{Euler Method}
+    \end{subfigure}
+    \begin{subfigure}[b]{0.49\textwidth}
+        \centering
+        \includegraphics[width=\textwidth]{figures/eulerImproved_3d.png}
+        \caption{Improved Euler Method}
+    \end{subfigure}
+    \begin{subfigure}[b]{0.49\textwidth}
+        \centering
+        \includegraphics[width=\textwidth]{figures/rk4_3d.png}
+        \caption{Runge-Kutta Method of Order 4}
+    \end{subfigure}
+    \begin{subfigure}[b]{0.49\textwidth}
+        \centering
+        \includegraphics[width=\textwidth]{figures/rkf45_3d.png}
+        \caption{Runge-Kutta-Fehlberg 45 Method}
+    \end{subfigure}
+    \begin{subfigure}[b]{0.49\textwidth}
+        \centering
+        \includegraphics[width=\textwidth]{figures/dp45_3d.png}
+        \caption{Dormand Prince 45 Method}
+    \end{subfigure}
+    \caption{3D models of R$\ddot{o}$ssler attractor}
+    \label{fig:method_3d_plots}
+\end{figure}
+
+\end{document}
