@@ -36,3 +36,39 @@ This project implements and compares **7 different numerical methods** for solvi
 ### Prerequisites
 - MATLAB R2016a or later, OR
 - GNU Octave 4.0 or later
+
+### Quick Start
+
+1. **Run the main driver:**
+   ```matlab
+   Driver
+   ```
+
+2. **Or plot with a specific method:**
+   ```matlab
+   plotWith("DP45", 0, 1000)
+   ```
+
+### Using Individual Methods
+
+**Fixed step-size methods:**
+```matlab
+% Euler's method
+[xout tout] = Euler(@Rossler, 0, [0; -0.5; 0.5], 100, 0.01);
+
+% RK4
+[xout tout] = RK4(@Rossler, 0, [0; -0.5; 0.5], 100, 0.01);
+```
+
+**Adaptive methods:**
+```matlab
+% RKF45
+tolmin = 1e-10;
+tolmax = 1e-8;
+hmin = 1e-4;
+hmax = 1e-1;
+[xout tout flag] = RKF45(@Rossler, 0, [0; -0.5; 0.5], 100, tolmin, tolmax, hmin, hmax);
+
+% DP45
+[xout tout flag] = DP45(@Rossler, 0, [0; -0.5; 0.5], 100, tolmin, tolmax, hmin, hmax);
+```
