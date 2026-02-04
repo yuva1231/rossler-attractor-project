@@ -17,4 +17,22 @@ Where `a`, `b`, and `c` are parameters. In this implementation:
 - `b = 0.2`
 - `c = 5.0`
 
+These values produce a characteristic chaotic attractor with a distinctive spiral shape in phase space.
 
+## Project Overview
+
+This project implements and compares **7 different numerical methods** for solving the Rössler system:
+
+1. **Euler's Method** - Basic first-order method
+2. **Improved Euler (Heun's Method)** - Second-order predictor-corrector
+3. **Implicit Euler** - First-order implicit method (stable for stiff systems)
+4. **Improved Implicit Euler** - Implicit predictor-corrector
+5. **Runge-Kutta 4th Order (RK4)** - Classic explicit fourth-order method
+6. **Runge-Kutta-Fehlberg (RKF45)** - Adaptive 4th/5th order with error control
+7. **Dormand-Prince (DP45)** - Adaptive 4th/5th order (used in MATLAB's ode45)
+
+## How to Run
+
+### Prerequisites
+- MATLAB R2016a or later, OR
+- GNU Octave 4.0 or later
